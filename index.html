@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuis Tebak Gambar: Misi Arduino IR</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome untuk Ikon Gambar -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&family=Press+Start+2P&display=swap');
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #0f172a;
+            color: white;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-game { font-family: 'Press Start 2P', cursive; }
+        
+        /* Animasi */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 10px #38bdf8, inset 0 0 10px #38bdf8; }
+            50% { box-shadow: 0 0 25px #38bdf8, inset 0 0 20px #38bdf8; }
+        }
+        .btn-game {
+            transition: all 0.2s;
+            border-bottom: 4px solid rgba(0,0,0,0.3);
+        }
+        .btn-game:active {
+            transform: translateY(4px);
+            border-bottom: 0px;
+        }
+
+        .screen { display: none; }
+        .screen.active { display: flex; animation: fadeIn 0.5s ease-in; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+        }
+        .shake { animation: shake 0.4s ease-in-out; }
+
+        .xp-popup {
+            position: absolute;
+            color: #4ade80;
+            font-weight: 800;
+            font-size: 1.5rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            animation: floatUp 1s ease-out forwards;
+            pointer-events: none;
+            z-index: 50;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-50px) scale(1.5); opacity: 0; }
+        }
+
+        /* Glassmorphism card */
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-900 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+
+    <div id="app" class="max-w-md mx-auto min-h-screen relative overflow-hidden shadow-2xl bg-slate-900/90 flex flex-col">
+        
+        <!-- Screen 1: Welcome -->
+        <div id="screen-welcome" class="screen active flex-col items-center justify-center min-h-screen p-6 text-center">
+            <div class="animate-float mb-8">
+                <i class="fas fa-microchip text-7xl text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.8)]"></i>
+            </div>
+            <h1 class="font-game text-2xl text-cyan-300 mb-4 leading-relaxed">ARDUINO<br><span class="text-white text-lg">IR QUEST</span></h1>
+            <p class="text-slate-300 mb-8 text-sm">Selamat datang di Game Kuis Tebak Gambar & Konsep Elektronika!<br><br>Uji pengetahuanmu tentang Remote Infrared, Arduino, dan Wokwi berdasarkan modul pembelajaran.</p>
+            <button onclick="nav('screen-name')" class="btn-game bg-cyan-500 hover:bg-cyan-400 text-white font-bold py-4 px-10 rounded-xl w-full text-lg shadow-lg shadow-cyan-500/50">
+                MULAI PETUALANGAN
+            </button>
+        </div>
+
+        <!-- Screen 2: Input Name -->
+        <div id="screen-name" class="screen flex-col items-center justify-center min-h-screen p-6">
+            <i class="fas fa-user-astronaut text-6xl text-purple-400 mb-6 animate-float"></i>
+            <h2 class="text-2xl font-bold mb-2">Identitas Pemain</h2>
+            <p class="text-slate-400 mb-6 text-sm text-center">Masukkan namamu untuk mendaftar ke sistem Arduino.</p>
+            
+            <input type="text" id="playerNameInput" placeholder="Ketik namamu di sini..." class="w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-4 py-4 text-center text-lg text-white focus:outline-none focus:border-cyan-400 transition-colors mb-6" autocomplete="off" maxlength="15">
+            
+            <button onclick="startGame()" class="btn-game bg-purple-500 hover:bg-purple-400 text-white font-bold py-4 px-8 rounded-xl w-full text-lg shadow-lg shadow-purple-500/50">
+                MASUK KE SISTEM <i class="fas fa-sign-in-alt ml-2"></i>
+            </button>
+            <button onclick="nav('screen-welcome')" class="mt-4 text-slate-500 hover:text-slate-300 text-sm">Kembali</button>
+        </div>
+
+        <!-- Dashboard Header (Visible in Maps and Quiz) -->
+        <div id="dashboard-header" class="hidden bg-slate-800 border-b border-slate-700 p-4 sticky top-0 z-10 flex justify-between items-center shadow-md">
+            <div>
+                <p class="text-xs text-slate-400">Pemain</p>
+                <p id="display-name" class="font-bold text-cyan-400 truncate w-24">Guest</p>
+            </div>
+            <div class="text-center">
+                <p class="text-xs text-slate-400">Level</p>
+                <div class="bg-gradient-to-r from-purple-500 to-cyan-500 text-white font-bold px-3 py-1 rounded-full text-sm inline-block shadow-lg">
+                    <span id="display-level">1</span>
+                </div>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-slate-400">XP Points</p>
+                <p class="font-bold text-yellow-400"><i class="fas fa-star text-xs"></i> <span id="display-xp">0</span></p>
+            </div>
+        </div>
+
+        <!-- Screen 3: Mission Select -->
+        <div id="screen-missions" class="screen flex-col flex-1 p-4 bg-slate-900 pb-10">
+            <h2 class="text-xl font-bold text-center mb-6 text-slate-200 mt-2">PILIH MISI</h2>
+            <div id="missions-grid" class="grid grid-cols-2 gap-4">
+                <!-- Diisi oleh JS -->
+            </div>
+        </div>
+
+        <!-- Screen 4: Quiz -->
+        <div id="screen-quiz" class="screen flex-col flex-1 p-4 relative">
+            <div class="w-full bg-slate-700 rounded-full h-2.5 mb-6">
+                <div id="quiz-progress" class="bg-cyan-400 h-2.5 rounded-full" style="width: 20%"></div>
+            </div>
+            
+            <div class="text-center mb-2">
+                <span id="quiz-counter" class="text-sm font-bold text-slate-400">Kuis 1 / 5</span>
+            </div>
+
+            <!-- Area Gambar -->
+            <div class="glass-card rounded-2xl p-6 flex items-center justify-center min-h-[180px] mb-6 border-t-4 border-cyan-400 shadow-xl shadow-cyan-900/20 relative">
+                <div id="quiz-image" class="text-7xl animate-float">
+                    <!-- Icon disisipkan disini -->
+                </div>
+            </div>
+
+            <div class="mb-6 text-center">
+                <h3 id="quiz-question" class="text-lg font-semibold leading-snug">Pertanyaan akan muncul di sini?</h3>
+            </div>
+
+            <div id="quiz-options" class="flex flex-col gap-3 mt-auto mb-4">
+                <!-- Tombol jawaban diisi JS -->
+            </div>
+        </div>
+
+        <!-- Screen 5: Result -->
+        <div id="screen-result" class="screen flex-col items-center justify-center flex-1 p-6 text-center">
+            <i id="result-icon" class="fas fa-trophy text-7xl text-yellow-400 mb-6 animate-float drop-shadow-[0_0_20px_rgba(250,204,21,0.6)]"></i>
+            <h2 id="result-title" class="font-game text-xl mb-2 text-white">MISI SELESAI!</h2>
+            
+            <div class="glass-card rounded-xl p-6 w-full my-6">
+                <p class="text-slate-300 text-sm mb-1">XP yang didapat:</p>
+                <p id="result-xp" class="text-4xl font-bold text-green-400 mb-4">+100</p>
+                
+                <p class="text-slate-300 text-sm mb-1">Skor Jawaban:</p>
+                <p id="result-score" class="text-2xl font-bold text-white">5 / 5</p>
+            </div>
+
+            <button onclick="backToMissions()" class="btn-game bg-cyan-500 hover:bg-cyan-400 text-white font-bold py-4 px-8 rounded-xl w-full text-lg">
+                LANJUTKAN <i class="fas fa-arrow-right ml-2"></i>
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // Data Game berdasarkan Modul PDF Wokwi Arduino IR
+        const quizData = [
+            // Misi 1: Dasar Remote IR
+            [
+                { img: '<i class="fas fa-wifi text-cyan-400"></i>', q: "Gambar di atas mewakili sinyal nirkabel. Apa fungsi utama Remote Infrared?", ans: "Mengirim perintah jarak jauh tanpa kabel", wrong: ["Menerima sinyal WiFi dari router", "Menghasilkan suara ultrasonik", "Menyimpan data program Arduino"] },
+                { img: '<i class="fas fa-eye-slash text-purple-400"></i>', q: "Gambar mata tertutup. Ini melambangkan sifat sinar inframerah pada remote, yaitu...", ans: "Tidak terlihat oleh mata manusia", wrong: ["Bercahaya merah sangat terang", "Bisa menembus tembok beton", "Menyebabkan mata perih"] },
+                { img: '<i class="fas fa-tv text-slate-300"></i>', q: "Gambar televisi. Berikut adalah contoh penggunaan remote infrared sehari-hari, KECUALI...", ans: "Setrika Listrik", wrong: ["Remote TV", "Remote AC", "Remote DVD"] },
+                { img: '<i class="far fa-lightbulb text-yellow-400"></i>', q: "Dalam projek latihan di modul, remote IR digunakan khusus untuk?", ans: "Mengontrol lampu LED", wrong: ["Memutar motor servo", "Mengukur suhu ruangan", "Membunyikan alarm buzzer"] },
+                { img: '<i class="fas fa-binary text-green-400 font-game">01</i>', q: "Gambar angka biner. Remote IR mengirimkan sinyal dalam bentuk?", ans: "Kode Digital", wrong: ["Sinyal Suara", "Gelombang Radio FM", "Teks Alfabet"] }
+            ],
+            // Misi 2: Pengenalan IR Receiver
+            [
+                { img: '<i class="fas fa-satellite-dish text-orange-400"></i>', q: "Alat (sensor) elektronik yang berfungsi menerima sinyal dari remote disebut?", ans: "IR Receiver", wrong: ["LDR Sensor", "Sensor Ultrasonik", "Motor Servo"] },
+                { img: '<i class="fas fa-sign-in-alt text-cyan-400"></i>', q: "Karena tugasnya menerima data, IR Receiver termasuk ke dalam jenis perangkat?", ans: "Alat Input (Input Device)", wrong: ["Alat Output (Output Device)", "Alat Penyimpanan (Storage)", "Alat Pemroses (Processing)"] },
+                { img: '<i class="fas fa-exchange-alt text-green-400"></i>', q: "Fungsi utama IR Receiver adalah mengubah sinyal cahaya IR menjadi...", ans: "Data digital yang dibaca Arduino", wrong: ["Cahaya merah yang terang", "Data suara mp3", "Arus listrik AC"] },
+                { img: '<i class="fas fa-plug text-slate-400"></i>', q: "Berapa jumlah pin standar yang biasanya terdapat pada modul IR Receiver?", ans: "3 Pin", wrong: ["2 Pin", "4 Pin", "5 Pin"] },
+                { img: '<i class="fas fa-microchip text-blue-400"></i>', q: "Setelah menerima sinyal, IR Receiver mengirimkan data digital tersebut ke komponen apa?", ans: "Mikrokontroler (Arduino)", wrong: ["Langsung ke LED", "Ke Remote kembali", "Ke Baterai"] }
+            ],
+            // Misi 3: Pin dan Rangkaian (Wiring)
+            [
+                { img: '<span class="font-bold text-red-500 text-5xl">VCC</span>', q: "Pada modul IR Receiver, pin VCC berfungsi untuk menerima tegangan. Kemana pin ini dihubungkan?", ans: "Tegangan 5V", wrong: ["GND (Ground)", "Pin Digital 2", "Pin Analog A0"] },
+                { img: '<span class="font-bold text-slate-500 text-5xl">GND</span>', q: "Pin GND pada komponen elektronika biasanya merupakan singkatan dari Ground. Kemana ia dihubungkan?", ans: "Pin GND Arduino", wrong: ["Pin 5V Arduino", "Pin Digital 3", "Pin 13"] },
+                { img: '<span class="font-bold text-cyan-400 text-5xl">OUT</span>', q: "Berdasarkan tabel di modul, pin OUT pada IR Receiver dihubungkan ke Arduino pin berapa?", ans: "Pin 2", wrong: ["Pin 3", "Pin 5V", "Pin A0"] },
+                { img: '<i class="fas fa-plus text-red-400"></i><i class="far fa-lightbulb text-yellow-400"></i>', q: "Kaki positif (+) pada lampu LED dalam proyek ini dihubungkan ke?", ans: "Pin 3 Arduino", wrong: ["Pin GND Arduino", "Pin 5V Arduino", "Pin 2 Arduino"] },
+                { img: '<i class="fas fa-wave-square text-orange-500"></i>', q: "Komponen penahan arus yang dipasang sebelum kaki (-) LED menuju GND adalah?", ans: "Resistor 220 Ohm", wrong: ["Kapasitor", "Dioda", "Transistor"] }
+            ],
+            // Misi 4: Alur Sistem & Persiapan
+            [
+                { img: '<i class="fas fa-project-diagram text-purple-400"></i>', q: "Alur kerja sistem yang benar dari awal hingga akhir adalah?", ans: "Remote -> Receiver -> Arduino -> LED", wrong: ["Arduino -> Remote -> LED", "Receiver -> Remote -> Arduino", "LED -> Arduino -> Remote"] },
+                { img: '<i class="fas fa-cogs text-slate-400"></i>', q: "Dalam sistem ini, siapa yang bertugas sebagai 'Pemroses Data'?", ans: "Arduino", wrong: ["Remote", "LED", "Resistor"] },
+                { img: '<i class="fas fa-laptop-code text-cyan-400"></i>', q: "Apa nama platform simulator online yang digunakan untuk praktikum ini?", ans: "WOKWI (wokwi.com)", wrong: ["Tinkercad", "Proteus", "Fritzing"] },
+                { img: '<i class="fas fa-boxes text-orange-400"></i>', q: "Komponen apa yang TIDAK terdapat dalam daftar alat dan bahan pada modul ini?", ans: "Sensor Suhu (DHT11)", wrong: ["Arduino Uno", "Kabel jumper", "Remote Infrared"] },
+                { img: '<i class="fas fa-sign-out-alt text-red-400"></i>', q: "Siapa yang bertindak sebagai 'Output' atau perangkat yang dikontrol dalam projek ini?", ans: "Lampu LED", wrong: ["Arduino", "IR Receiver", "Kabel Jumper"] }
+            ],
+            // Misi 5: Dasar Pemrograman Arduino
+            [
+                { img: '<i class="fas fa-code text-green-400"></i>', q: "Perhatikan kode: #include <...>. Library apa yang wajib di-include untuk projek ini?", ans: "IRremote.hpp", wrong: ["Servo.h", "Wire.h", "LiquidCrystal.h"] },
+                { img: '<i class="fas fa-terminal text-slate-800 bg-white p-2 rounded"></i>', q: "Apa fungsi dari perintah Serial.begin(9600); ?", ans: "Mengaktifkan serial monitor", wrong: ["Menyalakan LED", "Menyalakan IR Receiver", "Menghapus memori Arduino"] },
+                { img: '<span class="font-bold text-purple-400 text-3xl">const int</span>', q: "Tipe data 'const int' digunakan untuk mendeklarasikan?", ans: "Pin angka yang nilainya tetap/tidak berubah", wrong: ["Menyimpan teks panjang", "Menyimpan angka desimal", "Membuat fungsi baru"] },
+                { img: '<i class="fas fa-sign-out-alt text-cyan-400"></i>', q: "Perintah yang tepat untuk mengatur LED sebagai output di void setup() adalah?", ans: "pinMode(LED_PIN, OUTPUT);", wrong: ["digitalWrite(LED_PIN, OUTPUT);", "analogWrite(LED, OUTPUT);", "inputMode(LED, OUT);"] },
+                { img: '<i class="fas fa-bolt text-yellow-400"></i>', q: "Fungsi untuk MENYALAKAN (memberi tegangan) pada LED di void loop() adalah?", ans: "digitalWrite(LED_PIN, HIGH);", wrong: ["digitalWrite(LED_PIN, LOW);", "led.ON();", "power(HIGH);"] }
+            ],
+            // Misi 6: Logika Program Receiver
+            [
+                { img: '<i class="fas fa-play text-green-500"></i>', q: "Perintah untuk mengaktifkan/memulai IR Receiver di void setup() adalah?", ans: "IrReceiver.begin(...)", wrong: ["receiver.start()", "IR.on()", "IRremote.init()"] },
+                { img: '<i class="fas fa-search text-blue-400"></i>', q: "Di dalam void loop(), perintah apa yang digunakan untuk mengecek apakah ada sinyal yang masuk/diterima?", ans: "IrReceiver.decode()", wrong: ["IrReceiver.read()", "IrReceiver.check()", "IrReceiver.get()"] },
+                { img: '<i class="fas fa-step-forward text-purple-400"></i>', q: "Agar receiver siap menerima sinyal berikutnya, perintah apa yang dipanggil di akhir logika?", ans: "IrReceiver.resume();", wrong: ["IrReceiver.next();", "IrReceiver.clear();", "IrReceiver.restart();"] },
+                { img: '<span class="font-bold text-orange-400 text-4xl">bool</span>', q: "Tipe data 'bool ledState = false;' digunakan karena variabel tersebut hanya bisa menyimpan nilai?", ans: "True atau False (Benar/Salah)", wrong: ["Angka 0 sampai 255", "Teks kalimat", "Angka desimal berkoma"] },
+                { img: '<i class="fas fa-stopwatch text-slate-300"></i>', q: "Fungsi delay(300); pada kode digunakan untuk?", ans: "Memberi jeda waktu 300 milidetik", wrong: ["Mempercepat program 300x", "Menambah arus 300 mA", "Menyimpan 300 data"] }
+            ],
+            // Misi 7: Kode Command Remote
+            [
+                { img: '<i class="fas fa-fingerprint text-cyan-400"></i>', q: "Data perintah tombol yang ditekan (Command) tersimpan pada objek?", ans: "IrReceiver.decodedIRData.command", wrong: ["IrReceiver.kode", "IR.data", "remote.button"] },
+                { img: '<span class="font-bold text-pink-400 text-4xl">0x30</span>', q: "Penulisan nilai '0x30' pada program menandakan format bilangan?", ans: "Hexadesimal", wrong: ["Desimal", "Biner", "Oktal"] },
+                { img: '<i class="fas fa-calculator text-slate-400"></i>', q: "Berdasarkan komentar di kode modul, 0x30 memiliki nilai desimal berapa?", ans: "48", wrong: ["162", "34", "226"] },
+                { img: '<span class="font-bold text-yellow-400 text-5xl">IF</span>', q: "Struktur kontrol percabangan yang digunakan untuk mengecek kesamaan data tombol adalah?", ans: "if (kondisi)", wrong: ["for (loop)", "while (kondisi)", "switch (auto)"] },
+                { img: '<i class="fas fa-sync text-green-400"></i>', q: "Kata 'Toggle' pada Serial.println(\"Sistem IR... LED Toggle siap!\") mengisyaratkan aksi?", ans: "Berubah status (misal: nyala-mati-nyala)", wrong: ["Menyala selamanya", "Mati selamanya", "Mereset Arduino"] }
+            ],
+            // Misi 8: Fungsi Tombol Remote
+            [
+                { img: '<i class="fas fa-power-off text-red-500"></i>', q: "Berdasarkan tabel modul, tombol 'Power' dengan kode 162 difungsikan untuk?", ans: "LED mati", wrong: ["LED nyala", "LED kedip", "Tampilkan petunjuk"] },
+                { img: '<i class="fas fa-bars text-slate-300"></i>', q: "Tombol 'Menu' dengan kode 226 difungsikan untuk?", ans: "Tampilkan petunjuk", wrong: ["LED mati", "LED nyala", "LED kedip cepat"] },
+                { img: '<span class="font-bold text-white text-3xl border-2 p-2 rounded">TEST</span>', q: "Tombol 'Test' dengan kode 34 difungsikan untuk?", ans: "LED nyala", wrong: ["LED mati", "Tampilkan petunjuk", "LED kedip"] },
+                { img: '<i class="fas fa-1 text-cyan-400 text-5xl"></i>', q: "Tombol angka '1' dengan kode 48 difungsikan untuk?", ans: "LED kedip", wrong: ["LED mati", "LED nyala", "Tampilkan petunjuk"] },
+                { img: '<i class="fas fa-code-branch text-purple-400"></i>', q: "Jika Tombol 1 ditekan pada kode void loop(), maka yang terjadi secara berurutan adalah?", ans: "LED nyala -> jeda -> mati -> jeda -> nyala -> jeda -> mati", wrong: ["LED mati -> jeda -> nyala saja", "LED berkedip sangat cepat tanpa henti", "Arduino akan me-restart program"] }
+            ],
+            // Misi 9: Pengembangan & Library
+            [
+                { img: '<i class="fas fa-tachometer-alt text-red-400"></i>', q: "Tugas Pengembangan: Untuk membuat LED kedip CEPAT pada Tombol 2, hal utama yang diubah pada kodenya adalah?", ans: "Memperkecil nilai delay()", wrong: ["Memperbesar nilai delay()", "Mengganti jenis lampu LED", "Mencabut resistor"] },
+                { img: '<i class="fas fa-download text-green-400"></i>', q: "Jika menggunakan VS Code, Library IRremote diinstal melalui menu?", ans: "PlatformIO", wrong: ["Extensions", "Settings", "Terminal"] },
+                { img: '<i class="fas fa-user-edit text-orange-400"></i>', q: "Siapa nama pembuat/author library IRremote yang disarankan dalam modul?", ans: "Armin Joachimsmeyer", wrong: ["Arduino CC", "Adafruit", "Sparkfun"] },
+                { img: '<i class="fas fa-mouse-pointer text-slate-300"></i>', q: "Bagaimana cara menyambungkan kabel (wiring) antar pin di web simulator Wokwi?", ans: "Klik pin asal (contoh: OUT), lalu klik pin tujuan (contoh: Pin 2)", wrong: ["Mengetik kode HTML kabel", "Harus membeli kabel virtual", "Menyolder layar komputer"] },
+                { img: '<i class="fas fa-exclamation-triangle text-yellow-500"></i>', q: "Apa yang terjadi jika pin GND pada IR Receiver lupa dihubungkan ke Arduino?", ans: "Sensor tidak akan bekerja/mati", wrong: ["Sensor bekerja lebih cepat", "Arduino akan meledak/rusak", "Lampu LED menyala terang"] }
+            ],
+            // Misi 10: Kesimpulan & Informatika
+            [
+                { img: '<i class="fas fa-brain text-pink-400"></i>', q: "Konsep Informatika: Karena bertugas memberi instruksi ke sistem, IR Receiver disebut perangkat...", ans: "Input Device", wrong: ["Output Device", "Processing", "Memory"] },
+                { img: '<i class="far fa-lightbulb text-yellow-400"></i>', q: "LED bereaksi atas perintah program dengan mengeluarkan cahaya, sehingga ia disebut perangkat...", ans: "Output Device", wrong: ["Input Device", "Proses", "Catu Daya"] },
+                { img: '<i class="fas fa-globe text-blue-400"></i>', q: "Mengontrol LED dengan Remote via internet/simulator adalah pengenalan terhadap konsep?", ans: "Simulasi IoT Dasar (Internet of Things)", wrong: ["Jaringan Komputer Lanjut", "Desain Grafis", "Database Server"] },
+                { img: '<i class="fas fa-shield-alt text-green-400"></i>', q: "Mengapa kita memasang Resistor 220 Ohm pada rangkaian LED?", ans: "Membatasi arus agar LED tidak rusak/putus", wrong: ["Agar cahaya LED lebih menyilaukan", "Untuk mengubah warna LED", "Sebagai penanda arus AC"] },
+                { img: '<i class="fas fa-check-circle text-cyan-400"></i>', q: "Tujuan utama dari modul latihan di PDF ini adalah untuk belajar...", ans: "Sistem kendali jarak jauh (IR) dan logika pemrograman", wrong: ["Cara membuat remote TV fisik", "Cara merusak komponen Arduino", "Belajar menyolder komponen"] }
+            ]
+        ];
+
+        // State Variabel
+        let playerName = "";
+        let xp = 0;
+        let level = 1;
+        let currentMission = 0; // 0 - 9
+        let currentQIndex = 0;  // 0 - 4
+        let scoreMission = 0;
+        let missionsUnlocked = 1; // Berapa misi yang terbuka
+
+        // Bunyi SFX sederhana dengan AudioContext (Opsional, pakai visual saja lebih aman di browser)
+        
+        // Fungsi Navigasi
+        function nav(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            
+            // Header logic
+            const header = document.getElementById('dashboard-header');
+            if(screenId === 'screen-missions' || screenId === 'screen-quiz') {
+                header.classList.remove('hidden');
+            } else {
+                header.classList.add('hidden');
+            }
+        }
+
+        function startGame() {
+            const input = document.getElementById('playerNameInput').value.trim();
+            if(input.length < 2) {
+                alert("Masukkan namamu minimal 2 huruf pejuang!");
+                // Animasi getar
+                document.getElementById('playerNameInput').classList.add('shake');
+                setTimeout(() => document.getElementById('playerNameInput').classList.remove('shake'), 500);
+                return;
+            }
+            playerName = input;
+            document.getElementById('display-name').innerText = playerName;
+            renderMissions();
+            nav('screen-missions');
+        }
+
+        function renderMissions() {
+            const grid = document.getElementById('missions-grid');
+            grid.innerHTML = '';
+            
+            for(let i = 0; i < 10; i++) {
+                const isUnlocked = i < missionsUnlocked;
+                const isCompleted = i < missionsUnlocked - 1;
+                
+                let btnClass = "relative overflow-hidden rounded-xl p-4 text-left transition-all border-2 ";
+                let content = "";
+                
+                if(isUnlocked) {
+                    if(isCompleted) {
+                        btnClass += "bg-slate-800 border-green-500 cursor-pointer hover:bg-slate-700";
+                        content = `<div class="absolute -right-2 -top-2 bg-green-500 w-8 h-8 rounded-full flex items-center justify-center"><i class="fas fa-check text-white text-xs"></i></div>`;
+                    } else {
+                        btnClass += "bg-slate-800 border-cyan-500 cursor-pointer hover:bg-slate-700 hover:shadow-[0_0_15px_rgba(6,182,212,0.5)]";
+                        content = `<div class="absolute right-2 top-2 animate-pulse"><i class="fas fa-star text-yellow-400 text-xs"></i></div>`;
+                    }
+                } else {
+                    btnClass += "bg-slate-900 border-slate-700 opacity-50 cursor-not-allowed";
+                    content = `<div class="absolute inset-0 bg-black/40 flex items-center justify-center backdrop-blur-sm"><i class="fas fa-lock text-slate-400 text-2xl"></i></div>`;
+                }
+
+                grid.innerHTML += `
+                    <button class="${btnClass}" ${isUnlocked ? `onclick="startMission(${i})"` : 'disabled'}>
+                        <p class="text-xs text-slate-400 font-bold mb-1">Misi ${i+1}</p>
+                        <p class="font-bold text-sm ${isUnlocked ? 'text-white' : 'text-slate-500'}">Kuis ${i+1}</p>
+                        ${content}
+                    </button>
+                `;
+            }
+            updateStats();
+        }
+
+        function updateStats() {
+            document.getElementById('display-xp').innerText = xp;
+            level = Math.floor(xp / 100) + 1;
+            document.getElementById('display-level').innerText = level;
+        }
+
+        function startMission(mIndex) {
+            currentMission = mIndex;
+            currentQIndex = 0;
+            scoreMission = 0;
+            loadQuestion();
+            nav('screen-quiz');
+        }
+
+        function loadQuestion() {
+            const data = quizData[currentMission][currentQIndex];
+            
+            // Update UI
+            document.getElementById('quiz-counter').innerText = `Pertanyaan ${currentQIndex + 1} / 5`;
+            document.getElementById('quiz-progress').style.width = `${((currentQIndex) / 5) * 100}%`;
+            
+            document.getElementById('quiz-image').innerHTML = data.img;
+            document.getElementById('quiz-question').innerText = data.q;
+
+            // Setup Options
+            const optionsDiv = document.getElementById('quiz-options');
+            optionsDiv.innerHTML = '';
+            
+            let choices = [...data.wrong, data.ans];
+            choices = choices.sort(() => Math.random() - 0.5); // Shuffle array
+
+            choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 rounded-xl p-4 transition-all text-sm shadow-md";
+                btn.innerText = choice;
+                btn.onclick = () => checkAnswer(btn, choice === data.ans);
+                optionsDiv.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(btn, isCorrect) {
+            // Disable all buttons
+            const allBtns = document.getElementById('quiz-options').querySelectorAll('button');
+            allBtns.forEach(b => b.disabled = true);
+
+            if(isCorrect) {
+                btn.classList.remove('border-slate-600', 'bg-slate-800');
+                btn.classList.add('border-green-500', 'bg-green-900/50', 'text-green-300');
+                scoreMission++;
+                
+                // Tambah XP & efek pop up
+                xp += 20;
+                updateStats();
+                showXPPopup(btn);
+            } else {
+                btn.classList.remove('border-slate-600', 'bg-slate-800');
+                btn.classList.add('border-red-500', 'bg-red-900/50', 'text-red-300', 'shake');
+                
+                // Highlight correct answer
+                const ans = quizData[currentMission][currentQIndex].ans;
+                allBtns.forEach(b => {
+                    if(b.innerText === ans) {
+                        b.classList.remove('border-slate-600');
+                        b.classList.add('border-green-500', 'text-green-400');
+                    }
+                });
+            }
+
+            // Next question delay
+            setTimeout(() => {
+                currentQIndex++;
+                if(currentQIndex < 5) {
+                    loadQuestion();
+                } else {
+                    endMission();
+                }
+            }, 1500);
+        }
+
+        function showXPPopup(element) {
+            const rect = element.getBoundingClientRect();
+            const popup = document.createElement('div');
+            popup.className = 'xp-popup';
+            popup.innerText = '+20 XP';
+            popup.style.left = `${rect.left + rect.width / 2 - 20}px`;
+            popup.style.top = `${rect.top}px`;
+            document.body.appendChild(popup);
+            
+            setTimeout(() => popup.remove(), 1000);
+        }
+
+        function endMission() {
+            document.getElementById('quiz-progress').style.width = `100%`;
+            nav('screen-result');
+            
+            document.getElementById('result-score').innerText = `${scoreMission} / 5`;
+            document.getElementById('result-xp').innerText = `+${scoreMission * 20} XP`;
+            
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+
+            if(scoreMission === 5) {
+                icon.className = "fas fa-crown text-7xl text-yellow-400 mb-6 animate-float drop-shadow-[0_0_20px_rgba(250,204,21,0.6)]";
+                title.innerText = "SEMPURNA!";
+                title.className = "font-game text-xl mb-2 text-yellow-400";
+            } else if(scoreMission >= 3) {
+                icon.className = "fas fa-trophy text-7xl text-cyan-400 mb-6 animate-float drop-shadow-[0_0_20px_rgba(34,211,238,0.6)]";
+                title.innerText = "MISI SELESAI!";
+                title.className = "font-game text-xl mb-2 text-cyan-400";
+            } else {
+                icon.className = "fas fa-times-circle text-7xl text-red-500 mb-6 animate-float drop-shadow-[0_0_20px_rgba(239,68,68,0.6)]";
+                title.innerText = "COBA LAGI NANTI";
+                title.className = "font-game text-xl mb-2 text-red-400";
+            }
+
+            // Unlock next mission if completed (regardless of score to keep flow going, 
+            // or we can strictly require score. Let's make it easy: just finish it).
+            if(currentMission + 1 === missionsUnlocked && currentMission < 9) {
+                missionsUnlocked++;
+            }
+        }
+
+        function backToMissions() {
+            renderMissions();
+            nav('screen-missions');
+        }
+
+        // Init
+        document.getElementById('playerNameInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                startGame();
+            }
+        });
+    </script>
+</body>
+</html>
